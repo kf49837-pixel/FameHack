@@ -1,0 +1,117 @@
+import { useEffect, useState } from 'react';
+import { BarChart3, Check, ShieldAlert, X } from 'lucide-react';
+import api from '../utils/api';
+
+export default function AdminDashboard() {
+  const [stats, setStats] = useState(null);
+  const [providers, setProviders] = useState([]);
+  const [bookings, setBookings] = useState([]);
+  const [search, setSearch] = useState('');
+
+  const loadAdminData = async () => {
+    const [sRes, pRes, bRes] = await Promise.all([
+      api.get('/bookings/admin/stats'),
+      api.get('/providers/all'),
+      api.get(`/bookings?search=${search}`)
+    ]);
+    setStats(sRes.data);
+    setProviders(pRes.data);
+    setBookings(bRes.data);
+  };
+
+  useEffect(() => {
+    loadAdminData();
+  }, [search]);
+
+  const verifyProvider = async (id, status) => {
+    await api.patch(`/providers/${id}/verify`, { status });
+    loadAdminData();
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto p-6 space-y-6">
+      {stats && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="bg-white p-4 rounded-2xl border shadow-sm">
+            <p className="text-xs text-gray-500">Total Bookings</p>
+            <p className="text-2xl font-bold text-gray-800">{stats.totalBookings}</p>
+          </div>
+          <div className="bg-white p-4 rounded-2xl border shadow-sm">
+            <p className="text-xs text-gray-500">Wallet Revenue</p>
+            <p className="text-2xl font-bold text-emerald-700">PKR {stats.totalRevenue?.toLocaleString()}</p>
+          </div>
+          <div className="bg-white p-4 rounded-2xl border shadow-sm">
+            <p className="text-xs text-gray-500">Completed Jobs</p>
+            <p className="text-2xl font-bold text-blue-700">{stats.byStatus?.Completed || 0}</p>
+          </div>
+          <div className="bg-white p-4 rounded-2xl border shadow-sm">
+            <p className="text-xs text-gray-500">Total Providers</p>
+            <p className="text-2xl font-bold text-purple-700">{providers.length}</p>
+          </div>
+        </div>
+      )}
+
+      <div className="bg-white p-6 rounded-2xl border shadow-sm">
+        <h3 className="font-bold text-gray-800 mb-4 flex items-center gap-2">
+          <ShieldAlert className="w-5 h-5 text-emerald-700" /> Provider Verification Queue
+        </h3>
+        <div className="space-y-3">
+          {providers.map((p) => (
+            <div key={p._id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3 border rounded-xl gap-3">
+              <div>
+                <p className="font-bold text-sm">{p.name} <span className="text-xs font-normal text-gray-500">({p.email})</span></p>
+                <p className="text-xs text-gray-600">
+                  {p.providerProfile?.category} - {p.providerProfile?.area} - Docs: {p.providerProfile?.documents?.length || 0}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold px-2 py-1 rounded bg-slate-100">
+                  {p.providerProfile?.verificationStatus}
+                </span>
+                <button
+                  onClick={() => verifyProvider(p._id, 'Verified')}
+                  className="flex items-center gap-1 bg-green-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
+                >
+                  <Check className="w-3.5 h-3.5" /> Verify
+                </button>
+                <button
+                  onClick={() => verifyProvider(p._id, 'Rejected')}
+                  className="flex items-center gap-1 bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
+                >
+                  <X className="w-3.5 h-3.5" /> Reject
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white p-6 rounded-2xl border shadow-sm">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-bold text-gray-800 flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-emerald-700" /> All Platform Bookings
+          </h3>
+          <input
+            type="text" placeholder="Search SH-2026-..."
+            className="border rounded-lg px-3 py-1.5 text-xs"
+            value={search} onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <div className="space-y-2">
+          {bookings.map((b) => (
+            <div key={b._id} className="p-3 border rounded-xl flex items-center justify-between text-xs">
+              <div>
+                <span className="font-mono font-bold mr-2">{b.trackingNumber}</span>
+                <span className="font-semibold">{b.serviceCategory}</span> ({b.area}) - Customer: {b.customer?.name}
+              </div>
+              <div className="font-bold text-emerald-700">
+                {b.status} - PKR {b.amount} ({b.paymentStatus})
+              </div>
+            </div>
+                    ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
